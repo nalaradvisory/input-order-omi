@@ -535,26 +535,47 @@ setTimeout(()=>{goToStep(2);renderCustomerList()},800);
 
 // [UPDATE] Customer difilter berdasarkan Kolom A "Jurnal" (PT / Pribadi) sesuai pilihan "Tujuan Input Order" di Step 1.
 // Index asli (data-idx) dipertahankan agar state.selectedCustomer tetap menunjuk ke customerList asli.
-function renderCustomerList(){
+// [PERF] Search difilter di data (bukan toggle ribuan elemen DOM), hanya render maks 50 hasil, plus debounce.
+const CUSTOMER_MAX_SHOW=50;
+function paintCustomers(query){
 const c=document.getElementById('customer-list');
 const list=state.gsheetData.customerList;
+if(!list.length){c.innerHTML='<div class="alert alert-warning">CustomerList kosong.</div>';return}
 
+const target=normalizeStr(state.orderSource);
+const q=normalizeStr(query);
+const shown=[];let total=0,jurnalCount=0;
+for(let i=0;i<list.length;i++){
+  const x=list[i];
+  if(normalizeStr(x.Jurnal)!==target)continue;
+  jurnalCount++;
+  if(q&&!normalizeStr(x.CustomerName).includes(q))continue;
+  total++;
+  if(shown.length<CUSTOMER_MAX_SHOW)shown.push({x,i});
+}
+
+if(!jurnalCount){c.innerHTML=`<div class="alert alert-warning">Tidak ada customer dengan Jurnal = ${state.orderSource==='PT'?'PT':'Pribadi'} di CustomerList.</div>`;return}
+if(!total){c.innerHTML='<div class="alert alert-warning">Customer tidak ditemukan.</div>';return}
+
+const more=total>shown.length?`<div class="hint" style="text-align:center">Menampilkan ${shown.length} dari ${total} customer. Ketik nama untuk mempersempit.</div>`:'';
+c.innerHTML=shown.map(({x,i})=>`<div class="customer-item${i===state.selectedCustomer?' selected':''}" data-idx="${i}"><div class="name">${x.CustomerName||'N/A'}</div><div class="meta">Area: ${x.Area||'-'} | Disc: ${parseDiscount(x.DiscountRate)*100}% | Due: ${x.DueDateDays||'30'} hari</div></div>`).join('')+more;
+c.querySelectorAll('.customer-item').forEach(el=>el.addEventListener('click',()=>{state.selectedCustomer=parseInt(el.dataset.idx);c.querySelectorAll('.customer-item').forEach(e=>e.classList.remove('selected'));el.classList.add('selected');document.getElementById('btn-to-step3').disabled=false}));
+}
+
+function renderCustomerList(){
 // Reset pilihan customer tiap list dirender ulang (cegah customer lama terbawa saat ganti PT/Pribadi)
 state.selectedCustomer=null;
 document.getElementById('btn-to-step3').disabled=true;
 document.getElementById('customer-search').value='';
-
-if(!list.length){c.innerHTML='<div class="alert alert-warning">CustomerList kosong.</div>';return}
-
-const target=normalizeStr(state.orderSource);
-const visible=list.map((x,i)=>({x,i})).filter(o=>normalizeStr(o.x.Jurnal)===target);
-
-if(!visible.length){c.innerHTML=`<div class="alert alert-warning">Tidak ada customer dengan Jurnal = ${state.orderSource==='PT'?'PT':'Pribadi'} di CustomerList.</div>`;return}
-
-c.innerHTML=visible.map(({x,i})=>`<div class="customer-item" data-idx="${i}"><div class="name">${x.CustomerName||'N/A'}</div><div class="meta">Area: ${x.Area||'-'} | Disc: ${parseDiscount(x.DiscountRate)*100}% | Due: ${x.DueDateDays||'30'} hari</div></div>`).join('');
-c.querySelectorAll('.customer-item').forEach(el=>el.addEventListener('click',()=>{state.selectedCustomer=parseInt(el.dataset.idx);c.querySelectorAll('.customer-item').forEach(e=>e.classList.remove('selected'));el.classList.add('selected');document.getElementById('btn-to-step3').disabled=false}));
+paintCustomers('');
 }
-document.getElementById('customer-search').addEventListener('input',function(){const q=normalizeStr(this.value);document.querySelectorAll('.customer-item').forEach(el=>{const idx=parseInt(el.dataset.idx);const x=state.gsheetData.customerList[idx];if(!x)return;el.style.display=normalizeStr(x.CustomerName).includes(q)?'block':'none'})});
+
+let customerSearchTimer=null;
+document.getElementById('customer-search').addEventListener('input',function(){
+const v=this.value;
+clearTimeout(customerSearchTimer);
+customerSearchTimer=setTimeout(()=>paintCustomers(v),200);
+});
 
 function calculatePrice(item,customer){
 if(!item.found)return{unitPrice:0};
