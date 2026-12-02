@@ -475,11 +475,7 @@ function rebuildItems(){
       if(fa>0)a=fa; if(fb>0)b=fb;
     }
     
-    // [FIX] Paksa unit menjadi lowercase 'pcs' jika PRIBADI
     let finalUnit = p ? (p.Unit || defaultUnit) : defaultUnit;
-    if (isPribadi) {
-        finalUnit = finalUnit.toLowerCase();
-    }
 
     if(!p)return{kode:m.kode,deskripsi:m.deskripsi,qty:m.qty,found:false,productName:m.deskripsi,productCode:m.kode,description:m.deskripsi,unit:finalUnit,promoType:'NONE',nettPriceOutput:'NettSellPricePPN',netSellPrice:0,netSellPricePPN:0,priceList:0,stockPT:a,stockPribadi:b,totalStock:a+b,promoEnabled:true,hasTierWarning:false};
     
@@ -491,7 +487,7 @@ function rebuildItems(){
       productName:p.ProductName||p.Description||m.deskripsi,
       productCode:p.ProductCode||p.Kode||m.kode,
       description:p.Description||m.deskripsi,
-      unit: finalUnit, // [FIX] Pastikan unit lowercase jika PRIBADI
+      unit: finalUnit,
       promoType,
       nettPriceOutput:(p.NettPriceOutput||'NettSellPricePPN').trim(),
       netSellPrice:parsePrice(p.NetSellPrice),
